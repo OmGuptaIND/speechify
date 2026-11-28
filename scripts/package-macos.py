@@ -24,7 +24,7 @@ shutil.copytree(app, stage / "Speechify.app", symlinks=True)
     "3. Choose Prepare this Mac, or Import previous setup.\n"
     "4. Follow Browser setup to add and pair the Chrome extension.\n\n"
     "No project folder, Python, Node.js, or Terminal is needed.\n"
-    "Initial setup downloads about 142 MB of verified voice files.\n"
+    "Initial setup downloads about 233 MB of verified voice files.\n"
     "After setup, local speech works offline.\n"
     "Your voices and preferences are kept in Application Support/Speechify.\n\n"
     "This personal build is locally signed, not Developer ID notarized.\n"

@@ -1,6 +1,10 @@
 # Speechify
 
-A local, private reading companion for your Mac. Bella reads any webpage aloud
+The current Mac release is one **Speechify.app**. In WPS, select a paragraph and press **Option + R** to hear Azelma or Alba with a moving highlight on the original page. The app also includes the Pocket TTS service and the Kindle-capable browser extension. See [Mac setup and builds](docs/macos-app.md).
+
+## Earlier development stack
+
+The Python and browser source trees described below predate the packaged Pocket TTS release. In this development configuration, Bella reads a webpage aloud
 while sentence and word highlights follow the original text on the page. Speech is
 generated on your own computer. There is no account, subscription, hosted API or
 telemetry.

@@ -68,7 +68,7 @@ public struct ReaderAPI: Sendable {
       do {
         let speech = try await JSONDecoder().decode(
           Speech.self, from: request("/v1/speech", body: body))
-        guard speech.alignment == "model-phonemes" else {
+        guard speech.alignment == "model-attention" else {
           throw DesktopError.message("This model did not return synchronized word timings.")
         }
         var previousEnd = 0.0

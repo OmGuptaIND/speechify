@@ -2,101 +2,144 @@ import AppKit
 import DesktopCore
 import SwiftUI
 
+/// Pasted text, read in the same focus view as a Kindle book.
 struct ListenView: View {
   @EnvironmentObject private var model: AppModel
   @EnvironmentObject private var playback: Playback
+  @Environment(\.colorScheme) private var scheme
   @FocusState private var editing: Bool
-  @State private var showSpeed = false
+  @State private var showAppearance = false
+
+  private var palette: ReadingPalette { ReadingPalette.resolve(model.preferences.readingTheme, scheme) }
+  private var size: CGFloat { CGFloat(model.preferences.readingSize) }
 
   var body: some View {
-    ScrollViewReader { proxy in
-      ScrollView {
-        surface
-          .frame(maxWidth: 720)
-          .padding(.horizontal, 28).padding(.vertical, 24)
-          .frame(maxWidth: .infinity)
-      }
-      .onChange(of: playback.index) { _, index in
-        withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(index, anchor: .center) }
-      }
-    }
-    .safeAreaInset(edge: .bottom, spacing: 0) { transport }
-    .toolbar {
-      ToolbarItemGroup(placement: .primaryAction) {
-        Picker("Voice", selection: $model.preferences.voice) {
-          ForEach(Voice.all) { voice in Text(voice.name).tag(voice.id) }
+    VStack(spacing: 0) {
+      VStack(spacing: 0) {
+        FocusBar(palette: palette, backTitle: "Home", back: { model.destination = .home }, title: titleText) {
+          if playback.hasSession {
+            barButton("pencil", label: "Edit text") {
+              let text = playback.text
+              playback.stop()
+              playback.text = text
+              editing = true
+            }
+          }
+          Button("Aa") { showAppearance.toggle() }
+            .buttonStyle(.plain).font(.system(size: 13, weight: .semibold, design: .serif))
+            .foregroundStyle(palette.line).frame(width: 30, height: 30)
+            .popover(isPresented: $showAppearance, arrowEdge: .bottom) { AppearancePopover() }
+            .accessibilityLabel("Text appearance")
+          Button {
+            playback.stop()
+            playback.text = ""
+            editing = true
+          } label: {
+            HStack(spacing: 6) {
+              Image(systemName: "plus").font(.system(size: 11, weight: .bold))
+              Text("New text").font(.system(size: 12.5, weight: .medium))
+            }
+            .foregroundStyle(palette.ink).padding(.horizontal, 12).frame(height: 30)
+            .overlay(Capsule().stroke(palette.wash, lineWidth: 1))
+          }
+          .buttonStyle(.plain)
         }
-        .pickerStyle(.menu).fixedSize().help("Voice")
-        .onChange(of: model.preferences.voice) { _, voice in
-          playback.voice = voice
-          model.save()
+        ScrollViewReader { proxy in
+          ScrollView {
+            surface
+              .frame(maxWidth: 620)
+              .padding(.top, 28).padding(.bottom, 32)
+              .frame(maxWidth: .infinity)
+          }
+          .onChange(of: playback.index) { _, index in
+            withAnimation(.easeInOut(duration: 0.25)) { proxy.scrollTo(index, anchor: .center) }
+          }
         }
-        Button(speedLabel) { showSpeed.toggle() }
-          .monospacedDigit().help("Speed")
-          .popover(isPresented: $showSpeed, arrowEdge: .bottom) { speedPopover }
       }
+      footerControls
+      locationLine
+      progressLine
     }
+    .background(palette.background)
+    .onAppear { if !playback.hasSession { editing = true } }
+  }
+
+  private var titleText: Text {
+    if playback.hasSession {
+      let kind = playback.sessionKind == .pasted ? "pasted text" : playback.sessionKind.label.lowercased()
+      return Text(playback.sessionTitle).fontWeight(.semibold).foregroundColor(palette.ink)
+        + Text(" · \(kind) · \(words) words")
+    }
+    return Text(playback.text.isEmpty ? "Pasted text" : "Pasted text · \(words) words")
+  }
+  private var words: Int { playback.text.split { $0.isWhitespace || $0.isNewline }.count }
+
+  private func barButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Image(systemName: symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(palette.line)
+        .frame(width: 30, height: 30).contentShape(Rectangle())
+    }
+    .buttonStyle(.plain).accessibilityLabel(label)
   }
 
   // MARK: Reading surface
 
   @ViewBuilder private var surface: some View {
-    Group {
-      if playback.hasSession {
-        VStack(alignment: .leading, spacing: 0) {
-          ForEach(playback.chunks.indices, id: \.self) { index in
-            Text(attributed(index))
-              .font(.system(size: 19, design: .serif)).lineSpacing(11)
-              .foregroundStyle(
-                index == playback.index || playback.finished ? Color.primary : Color.secondary
-              )
-              .frame(maxWidth: .infinity, alignment: .leading)
-              .padding(.horizontal, 10).padding(.vertical, 6)
-              .background(
-                index == playback.index && !playback.finished ? Color.tint : Color.clear,
-                in: RoundedRectangle(cornerRadius: 8)
-              )
-              .padding(.top, index > 0 && playback.paragraphBreaks[safe: index] == true ? 14 : 0)
-              .contentShape(Rectangle())
-              .onTapGesture { playback.jump(to: index) }
-              .id(index)
-              .accessibilityAddTraits(.isButton)
-              .accessibilityHint("Reads from this part")
+    if playback.hasSession {
+      VStack(alignment: .leading, spacing: 0) {
+        ForEach(playback.chunks.indices, id: \.self) { index in
+          let current = index == playback.index && !playback.finished
+          Text(attributed(index))
+            .font(.system(size: size, design: .serif)).lineSpacing(size * 0.62)
+            .foregroundStyle(colour(for: index))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(current ? palette.wash : Color.clear, in: RoundedRectangle(cornerRadius: 6))
+            .padding(.top, index > 0 && playback.paragraphBreaks[safe: index] == true ? size * 0.9 : 0)
+            .contentShape(Rectangle())
+            .onTapGesture { playback.jump(to: index) }
+            .id(index)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint("Reads from this part")
+        }
+      }
+      .textSelection(.enabled)
+      .padding(.horizontal, 10)
+    } else {
+      TextEditor(text: $playback.text)
+        .font(.system(size: size, design: .serif)).lineSpacing(size * 0.62)
+        .foregroundStyle(palette.ink)
+        .scrollContentBackground(.hidden).scrollDisabled(true)
+        .focused($editing)
+        .frame(minHeight: 420, alignment: .topLeading)
+        .padding(.horizontal, 10)
+        .accessibilityLabel("Text to read")
+        .overlay(alignment: .topLeading) {
+          if playback.text.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+              Text("Paste or type something to listen to.")
+                .font(.system(size: size, design: .serif)).foregroundStyle(palette.muted)
+              Text("⌘V to paste. Press Space or the play button to start.")
+                .font(.system(size: 12)).foregroundStyle(palette.muted)
+            }
+            .padding(.top, 2).padding(.leading, 15).allowsHitTesting(false)
           }
         }
-        .textSelection(.enabled)
-        .padding(22)
-      } else {
-        TextEditor(text: $playback.text)
-          .font(.system(size: 19, design: .serif)).lineSpacing(11)
-          .scrollContentBackground(.hidden).scrollDisabled(true)
-          .focused($editing)
-          .frame(minHeight: 360, alignment: .topLeading)
-          .padding(26)
-          .accessibilityLabel("Text to read")
-          .overlay(alignment: .topLeading) {
-            if playback.text.isEmpty {
-              VStack(alignment: .leading, spacing: 10) {
-                Text("Paste or type something to listen to.")
-                  .font(.system(size: 19, design: .serif)).foregroundStyle(.tertiary)
-                Text("⌘V to paste. For a webpage, use the Chrome extension.")
-                  .font(.system(size: 12)).foregroundStyle(.tertiary)
-              }
-              .padding(.top, 32).padding(.leading, 31).allowsHitTesting(false)
-            }
+        .overlay(alignment: .bottomTrailing) {
+          if playback.text.count > 45000 {
+            Text("\(playback.text.count) / 50,000")
+              .font(.system(size: 11)).monospacedDigit()
+              .foregroundStyle(playback.text.count > 50000 ? Color.errorText : palette.muted)
           }
-          .overlay(alignment: .bottomTrailing) {
-            if playback.text.count > 45000 {
-              Text("\(playback.text.count) / 50,000")
-                .font(.system(size: 11)).monospacedDigit()
-                .foregroundStyle(playback.text.count > 50000 ? Color.errorText : Color.secondary)
-                .padding(12)
-            }
-          }
-      }
+        }
     }
-    .background(Color.paper, in: RoundedRectangle(cornerRadius: 14))
-    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.border))
+  }
+
+  private func colour(for index: Int) -> Color {
+    if playback.finished { return palette.ink }
+    if index == playback.index { return palette.ink }
+    if index < playback.index { return palette.muted }
+    return index == playback.index + 1 ? palette.dim : palette.muted
   }
 
   private func attributed(_ index: Int) -> AttributedString {
@@ -107,122 +150,118 @@ struct ListenView: View {
       let start = AttributedString.Index(swiftRange.lowerBound, within: value),
       let end = AttributedString.Index(swiftRange.upperBound, within: value)
     else { return value }
-    value[start..<end].backgroundColor = Color.accent.opacity(0.22)
+    value[start..<end].backgroundColor = palette.ink
+    value[start..<end].foregroundColor = palette.background
     return value
   }
 
-  // MARK: Transport
+  // MARK: Footer
 
-  private var transport: some View {
-    VStack(spacing: 0) {
+  private var locationLine: some View {
+    HStack {
+      Text(playback.hasSession ? "Part \(playback.index + 1) of \(playback.chunks.count)" : " ")
+      Spacer()
+      Text(timeLeft)
+      Spacer()
+      Text(playback.hasSession ? "\(Int(progress * 100))%" : " ")
+    }
+    .font(.system(size: 11.5)).monospacedDigit().foregroundStyle(palette.line)
+    .frame(maxWidth: 620).padding(.top, 14).padding(.horizontal, 24).frame(maxWidth: .infinity)
+  }
+
+  private var timeLeft: String {
+    guard playback.hasSession else { return playback.text.isEmpty ? " " : listeningTime(characters: playback.text.count, rate: model.preferences.rate) }
+    let remaining = playback.chunks[playback.index...].reduce(0) { $0 + $1.count }
+    return playback.finished ? "Finished" : "\(listeningTime(characters: remaining, rate: model.preferences.rate)) left"
+  }
+
+  private var progress: Double {
+    guard playback.hasSession, playback.chunks.count > 0 else { return 0 }
+    let partShare = playback.duration > 0 ? min(1, playback.elapsed / playback.duration) : 0
+    return (Double(playback.index) + partShare) / Double(playback.chunks.count)
+  }
+
+  private var progressLine: some View {
+    GeometryReader { geometry in
+      ZStack(alignment: .leading) {
+        Rectangle().fill(palette.wash)
+        Rectangle().fill(palette.line).frame(width: geometry.size.width * progress)
+      }
+    }
+    .frame(height: 2).padding(.top, 10)
+    .accessibilityElement().accessibilityLabel("Progress \(Int(progress * 100)) percent")
+  }
+
+  @ViewBuilder private var footerControls: some View {
+    VStack(spacing: 10) {
       if let error = playback.error {
-        InlineBar(text: error, kind: .error, actionTitle: "Retry") {
-          model.togglePlayback(playback)
-        }
-        .padding(.horizontal, 28).padding(.top, 10)
+        InlineBar(text: error, kind: .error, actionTitle: "Retry") { model.togglePlayback(playback) }
+          .frame(maxWidth: 620)
       } else if !model.online && !model.working {
-        InlineBar(text: "Reader is stopped.", actionTitle: "Start") {
-          Task { await model.startReader() }
-        }
-        .padding(.horizontal, 28).padding(.top, 10)
+        InlineBar(text: "Reader is stopped.", actionTitle: "Start") { Task { await model.startReader() } }
+          .frame(maxWidth: 620)
       }
-      HStack(spacing: 18) {
-        HStack(spacing: 14) {
-          transportButton("backward.end.fill", label: "Previous part") { playback.move(-1) }
-            .disabled(!playback.hasSession || playback.index == 0 || playback.phase == "preparing")
+      PillPlayer(palette: palette)
+    }
+    .padding(.top, 6)
+  }
+}
+
+/// Theme and text size for the reading views.
+struct AppearancePopover: View {
+  @EnvironmentObject private var model: AppModel
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Reading").font(.system(size: 12, weight: .semibold))
+      HStack(spacing: 10) {
+        ForEach(ReadingTheme.allCases) { theme in
           Button {
-            model.togglePlayback(playback)
+            model.preferences.readingTheme = theme
+            model.save()
           } label: {
-            ZStack {
-              if playback.phase == "preparing" {
-                ProgressView().controlSize(.small)
-              } else {
-                Image(systemName: playIcon).font(.system(size: 20, weight: .medium))
-              }
-            }.frame(width: 36, height: 36)
+            VStack(spacing: 6) {
+              ThemeSwatch(theme: theme)
+                .frame(width: 34, height: 34)
+                .overlay(Circle().stroke(model.preferences.readingTheme == theme ? Color.accent : Color.border, lineWidth: model.preferences.readingTheme == theme ? 2 : 1))
+              Text(theme.label).font(.system(size: 10.5)).foregroundStyle(.secondary)
+            }
           }
-          .buttonStyle(.plain).foregroundStyle(canPlay ? Color.accent : Color.secondary)
-          .disabled(!canPlay).accessibilityLabel(playback.playing ? "Pause" : "Play")
-          transportButton("forward.end.fill", label: "Next part") { playback.move(1) }
-            .disabled(
-              !playback.hasSession || playback.index + 1 >= playback.chunks.count
-                || playback.phase == "preparing")
+          .buttonStyle(.plain).accessibilityLabel(theme.label)
         }
-        Slider(
-          value: Binding(get: { playback.elapsed }, set: { playback.seek($0) }),
-          in: 0...max(playback.duration, 0.01)
-        ) { editing in
-          playback.scrubbing = editing
-        }
-        .disabled(playback.duration == 0).accessibilityLabel("Position in this part")
-        Text("\(clock(playback.elapsed)) / \(clock(playback.duration))")
-          .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
-          .frame(width: 78, alignment: .trailing)
-        Text(playback.hasSession ? "Part \(playback.index + 1) of \(playback.chunks.count)" : "")
-          .font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary)
-          .frame(width: 92, alignment: .trailing)
       }
-      .padding(.horizontal, 28).frame(height: 56)
-    }
-    .background(.bar)
-    .overlay(alignment: .top) { Divider() }
-  }
-
-  private func transportButton(_ symbol: String, label: String, action: @escaping () -> Void)
-    -> some View
-  {
-    Button(action: action) {
-      Image(systemName: symbol).font(.system(size: 15, weight: .medium)).frame(
-        width: 28, height: 28)
-    }.buttonStyle(.plain).foregroundStyle(.primary).accessibilityLabel(label)
-  }
-
-  private var playIcon: String {
-    if playback.playing { return "pause.fill" }
-    if playback.finished { return "arrow.counterclockwise" }
-    return "play.fill"
-  }
-  private var canPlay: Bool {
-    model.online && (playback.hasSession || !playback.text.isEmpty)
-  }
-  private func clock(_ seconds: Double) -> String {
-    let total = Int(seconds.rounded(.down))
-    return String(format: "%d:%02d", total / 60, total % 60)
-  }
-
-  // MARK: Speed
-
-  private var speedLabel: String { String(format: "%.1f×", model.preferences.rate) }
-
-  private var speedPopover: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack {
-        Text("Speed").font(.system(size: 12, weight: .medium))
-        Spacer()
-        Text(String(format: "%.2f×", model.preferences.rate)).monospacedDigit()
-          .font(.system(size: 12)).foregroundStyle(.secondary)
-      }
-      Slider(value: $model.preferences.rate, in: 0.75...2.5, step: 0.05)
-        .accessibilityLabel("Playback speed")
-      HStack(spacing: 6) {
-        ForEach([0.8, 1.0, 1.2, 1.5, 2.0], id: \.self) { preset in
-          Button(String(format: "%g×", preset)) { model.preferences.rate = Float(preset) }
-            .controlSize(.small).monospacedDigit()
-            .buttonStyle(.bordered)
-            .tint(abs(model.preferences.rate - Float(preset)) < 0.01 ? Color.accent : nil)
+      HStack(spacing: 10) {
+        Text("A").font(.system(size: 12, design: .serif))
+        Slider(value: $model.preferences.readingSize, in: 15...26, step: 1) { editing in
+          if !editing { model.save() }
         }
+        .accessibilityLabel("Text size")
+        Text("A").font(.system(size: 20, design: .serif))
       }
     }
-    .padding(16).frame(width: 260)
-    .onChange(of: model.preferences.rate) { _, rate in
-      playback.rate = rate
-      model.save()
+    .padding(16).frame(width: 280)
+  }
+}
+
+struct ThemeSwatch: View {
+  let theme: ReadingTheme
+  var body: some View {
+    switch theme {
+    case .paper: Circle().fill(ReadingPalette.paper.background)
+    case .white: Circle().fill(ReadingPalette.white.background)
+    case .dark: Circle().fill(ReadingPalette.dark.background)
+    case .system:
+      Circle().fill(
+        LinearGradient(
+          stops: [
+            .init(color: ReadingPalette.paper.background, location: 0.5),
+            .init(color: ReadingPalette.dark.background, location: 0.5),
+          ], startPoint: .leading, endPoint: .trailing))
     }
   }
 }
 
 extension Array {
-  fileprivate subscript(safe index: Int) -> Element? {
+  subscript(safe index: Int) -> Element? {
     indices.contains(index) ? self[index] : nil
   }
 }

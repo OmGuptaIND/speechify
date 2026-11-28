@@ -60,7 +60,7 @@ final class RealReaderTests: XCTestCase {
   }
 
   @MainActor
-  func testRealBellaThroughDesktopAPI() async throws {
+  func testRealAzelmaThroughDesktopAPI() async throws {
     guard ProcessInfo.processInfo.environment["SPEECHIFY_REAL_SMOKE"] == "1" else {
       throw XCTSkip("Opt in with SPEECHIFY_REAL_SMOKE=1; no model download is performed.")
     }
@@ -105,9 +105,9 @@ final class RealReaderTests: XCTestCase {
     XCTAssertTrue(ready, "The Mac app must be able to start its reader without Terminal.")
     let api = ReaderAPI(key: try workspace.connectionKey())
     try await api.verifyKey()
-    let text = "We reached 80 million dollars in 2026. Bella keeps your place."
-    let speech = try await api.speak(text, voice: "af_bella")
-    XCTAssertEqual(speech.alignment, "model-phonemes")
+    let text = "We reached 80 million dollars in 2026. Azelma keeps your place."
+    let speech = try await api.speak(text, voice: "azelma")
+    XCTAssertEqual(speech.alignment, "model-attention")
     XCTAssertGreaterThan(speech.duration, 0)
     XCTAssertFalse(speech.words.isEmpty)
     let audio = try XCTUnwrap(Data(base64Encoded: speech.audio))

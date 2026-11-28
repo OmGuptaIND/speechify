@@ -8,8 +8,10 @@ public struct ModelFile: Identifiable, Sendable {
   public var name: String { url.lastPathComponent }
   public var detail: String {
     switch name {
-    case "kokoro-v1.0.int8.onnx": "Kokoro v1.0 · quantized speech engine"
-    case "voices-v1.0.bin": "Shared voice pack · Bella, Heart, Nicole and upstream voices"
+    case "pocket-english.safetensors": "Pocket TTS · shared English speech engine"
+    case "azelma.safetensors": "Azelma · voice state"
+    case "alba.safetensors": "Alba · voice state"
+    case "tokenizer.json": "Pocket TTS · text tokenizer"
     default: "Tracked file · not enabled for playback"
     }
   }
@@ -41,7 +43,7 @@ public enum ModelInventory {
     }
     var files: [ModelFile] = []
     let types: Set<String> = [
-      "onnx", "bin", "safetensors", "gguf", "pt", "pth", "npz", "tflite", "ckpt",
+      "json", "onnx", "bin", "safetensors", "gguf", "pt", "pth", "npz", "tflite", "ckpt",
     ]
     var count = 0
     var warning: String?

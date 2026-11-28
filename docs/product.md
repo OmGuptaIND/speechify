@@ -1,8 +1,8 @@
 # Product direction
 
 The user wants a reading companion for a MacBook and Chrome-based browsers,
-including Chrome and Comet. Listening makes reading easier for them. Bella is the
-chosen everyday voice. The experience matters as much as voice generation.
+including Chrome and Comet. Listening makes reading easier for them. Azelma from Pocket TTS is the
+chosen everyday Mac voice. The experience matters as much as voice generation.
 
 ## Core flow
 

@@ -4,7 +4,7 @@
 - Use `uv` for Python dependencies, commands, and lockfiles. The installable backend package uses `backend/src/speechify_backend/`.
 - Use npm and TypeScript for `extension/`. Commit `uv.lock` and `package-lock.json` together with dependency changes.
 - Keep models, audio, keys, caches, dependencies and build artifacts untracked. Local runtime data belongs in `.data/`.
-- Keep Bella as the default voice and follow the product principles in `docs/product.md`.
+- Keep Azelma as the default voice in the Mac app and follow the product principles in `docs/product.md`.
 - Maintain the resource budget: one inference worker, two inference threads, small text chunks, bounded browser caching and prefetch, and idle worker unloading.
 - Highlight original DOM ranges using model timings. Do not estimate word timings while presenting them as synchronized speech.
 - Preserve the original page DOM. Prefer CSS Custom Highlights to wrapping or replacing website text.

@@ -6,32 +6,66 @@ import DesktopCore
 import Foundation
 
 enum Destination: String, CaseIterable, Identifiable {
-  case listen = "Listen"
+  case home = "Home"
+  case kindle = "Kindle"
+  case documents = "Documents"
+  case browser = "Web pages"
+  case listen = "Pasted text"
   case voices = "Voices"
-  case browser = "Browser"
   var id: String { rawValue }
   var icon: String {
     switch self {
-    case .listen: "headphones"
-    case .voices: "person.wave.2"
+    case .home: "house"
+    case .kindle: "book"
+    case .documents: "doc.text"
     case .browser: "globe"
+    case .listen: "doc.on.clipboard"
+    case .voices: "person.wave.2"
     }
   }
+  /// Sidebar entries, in order. Voices has its own row.
+  static let sidebar: [Destination] = [.home, .kindle, .documents, .browser, .listen]
+  /// Full-window reading views that hide the sidebar.
+  var isFocus: Bool { self == .listen || self == .kindle }
 }
 
 struct Preferences: Codable {
   var onboardingComplete = false
   var autoStart = true
-  var voice = "af_bella"
+  var voice = "azelma"
   var rate: Float = 1
   var trackedFolders: [String] = []
+  var readingTheme: ReadingTheme = .paper
+  var readingSize: Double = 19
+  var kindleAutoTurn = true
+  var kindleURL: String?
+
+  enum CodingKeys: String, CodingKey {
+    case onboardingComplete, autoStart, voice, rate, trackedFolders, readingTheme, readingSize,
+      kindleAutoTurn, kindleURL
+  }
+  init() {}
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    onboardingComplete = try c.decodeIfPresent(Bool.self, forKey: .onboardingComplete) ?? false
+    autoStart = try c.decodeIfPresent(Bool.self, forKey: .autoStart) ?? true
+    voice = try c.decodeIfPresent(String.self, forKey: .voice) ?? "azelma"
+    rate = try c.decodeIfPresent(Float.self, forKey: .rate) ?? 1
+    trackedFolders = try c.decodeIfPresent([String].self, forKey: .trackedFolders) ?? []
+    readingTheme = try c.decodeIfPresent(ReadingTheme.self, forKey: .readingTheme) ?? .paper
+    readingSize = try c.decodeIfPresent(Double.self, forKey: .readingSize) ?? 19
+    kindleAutoTurn = try c.decodeIfPresent(Bool.self, forKey: .kindleAutoTurn) ?? true
+    kindleURL = try c.decodeIfPresent(String.self, forKey: .kindleURL)
+  }
 }
 
 @MainActor
 final class AppModel: ObservableObject {
   let workspace: Workspace
   let port: Int
-  @Published var destination: Destination = .listen
+  let library: Library
+  @Published var destination: Destination = .home
+  @Published var homeFilter: LibraryKind?
   @Published var preferences = Preferences()
   @Published var showSetup = false
   @Published var showLog = false
@@ -74,6 +108,7 @@ final class AppModel: ObservableObject {
     }
     workspace = Workspace(
       resources: Bundle.main.resourceURL ?? Bundle.main.bundleURL, support: support)
+    library = Library(folder: workspace.data)
     if let data = try? Data(contentsOf: workspace.data.appendingPathComponent("desktop.json")),
       let saved = try? JSONDecoder().decode(Preferences.self, from: data)
     {
@@ -83,6 +118,7 @@ final class AppModel: ObservableObject {
       preferences.voice = Voice.defaultID
     }
     preferences.rate = min(2.5, max(0.75, preferences.rate))
+    preferences.readingSize = min(26, max(15, preferences.readingSize))
     showSetup = !preferences.onboardingComplete
     modelsReady = workspace.modelReady
     extensionReady = workspace.extensionReady
@@ -126,6 +162,10 @@ final class AppModel: ObservableObject {
       return
     }
     if playback.finished { playback.jump(to: 0); return }
+    guard playback.hasSession else {
+      startListening(playback)
+      return
+    }
     do {
       playback.rate = preferences.rate
       playback.play(key: try workspace.connectionKey(), voice: preferences.voice)
@@ -174,7 +214,67 @@ final class AppModel: ObservableObject {
     preferences.onboardingComplete = true
     save()
     showSetup = false
-    destination = .listen
+    destination = .home
+  }
+
+  func selectVoice(_ id: String, playback: Playback) {
+    preferences.voice = id
+    playback.voice = id
+    save()
+  }
+
+  /// Start reading pasted text from the Listen page, recording it in the library.
+  func startListening(_ playback: Playback, resuming item: LibraryItem? = nil) {
+    do {
+      let key = try workspace.connectionKey()
+      playback.rate = preferences.rate
+      if let item {
+        try playback.readPassage(
+          item.text, title: item.title, kind: item.kind, id: item.id,
+          startingAt: item.finished ? 0 : item.part, key: key, voice: preferences.voice)
+      } else {
+        try playback.readPassage(
+          playback.text, title: Library.title(for: playback.text), kind: .pasted,
+          key: key, voice: preferences.voice)
+      }
+      recordSession(playback)
+    } catch { fail("Couldn’t start reading", error.localizedDescription) }
+  }
+
+  /// Open a library item: pasted text and documents replay in Listen, Kindle reopens the book.
+  func open(_ item: LibraryItem, playback: Playback) {
+    switch item.kind {
+    case .kindle:
+      if let url = item.url { preferences.kindleURL = url }
+      destination = .kindle
+    default:
+      destination = .listen
+      guard online else {
+        playback.stop()
+        playback.text = item.text
+        playback.sessionID = item.id
+        playback.sessionTitle = item.title
+        playback.sessionKind = item.kind
+        return
+      }
+      startListening(playback, resuming: item)
+    }
+  }
+
+  func recordSession(_ playback: Playback, url: String? = nil) {
+    guard let id = playback.sessionID, playback.hasSession else { return }
+    let subtitle: String =
+      switch playback.sessionKind {
+      case .pasted: "Pasted · \(listeningTime(characters: playback.text.count, rate: preferences.rate))"
+      case .document: "WPS · \(listeningTime(characters: playback.text.count, rate: preferences.rate))"
+      case .kindle: "Kindle"
+      case .web: "Chrome"
+      }
+    library.record(
+      LibraryItem(
+        id: id, kind: playback.sessionKind, title: playback.sessionTitle, subtitle: subtitle,
+        text: playback.text, part: playback.index, parts: playback.chunks.count, updated: Date(),
+        url: url ?? library.item(id: id)?.url))
   }
 
   func refresh() async {
@@ -449,7 +549,7 @@ final class AppModel: ObservableObject {
       guard online else { throw DesktopError.message(error ?? "The bundled reader did not start.") }
       let api = ReaderAPI(key: try workspace.connectionKey(), port: port)
       let speech = try await api.speak(
-        "Bella reads 80 million words in 2026. This app stands on its own.", voice: "af_bella")
+        "Azelma reads 80 million words in 2026. This app stands on its own.", voice: "azelma")
       guard let data = Data(base64Encoded: speech.audio) else {
         throw DesktopError.message("Invalid audio.")
       }

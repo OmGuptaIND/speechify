@@ -1,4 +1,5 @@
 import AppKit
+import DesktopCore
 import SwiftUI
 
 struct SpeechifyApp: App {
@@ -8,12 +9,13 @@ struct SpeechifyApp: App {
   @StateObject private var preview = PreviewPlayer()
 
   var body: some Scene {
-    WindowGroup("Speechify", id: "main") {
+    Window("Speechify", id: "main") {
       ContentView()
         .environmentObject(model)
         .environmentObject(playback)
         .environmentObject(preview)
         .frame(minWidth: 860, minHeight: 600)
+        .preferredColorScheme(.light)
         .tint(.accent)
         .onAppear {
           playback.port = model.port
@@ -21,6 +23,8 @@ struct SpeechifyApp: App {
           playback.rate = model.preferences.rate
           delegate.model = model
           delegate.playback = playback
+          delegate.preview = preview
+          if delegate.badge == nil { delegate.badge = SpeakingBadgeController(model: model, playback: playback) }
           if !delegate.started {
             delegate.started = true
             model.launch()
@@ -70,7 +74,7 @@ struct SpeechifyApp: App {
         }
       }
       CommandGroup(replacing: .help) {
-        Button("Browser Setup") {
+        Button("Chrome Setup") {
           model.showSetup = false
           model.destination = .browser
         }
@@ -78,7 +82,10 @@ struct SpeechifyApp: App {
       }
     }
     Settings {
-      SettingsView().environmentObject(model).environmentObject(playback)
+      SettingsView().environmentObject(model).environmentObject(playback).preferredColorScheme(.light)
+    }
+    MenuBarExtra("Speechify", systemImage: "headphones") {
+      ReaderMenu(delegate: delegate).environmentObject(model).environmentObject(playback)
     }
   }
 }
@@ -97,9 +104,102 @@ enum SpeechifyEntry {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, ObservableObject {
   weak var model: AppModel?
   weak var playback: Playback?
+  weak var preview: PreviewPlayer?
+  var badge: SpeakingBadgeController?
+  private lazy var shortcut = SelectionShortcut { [weak self] in self?.readHighlightedText() }
+  @Published private(set) var shortcutRegistered = false
+  private var capturing = false
+
+  func applicationDidFinishLaunching(_ notification: Notification) {
+    NSApp.servicesProvider = self
+    NSUpdateDynamicServices()
+    shortcutRegistered = shortcut.register()
+  }
+
+  func applicationWillTerminate(_ notification: Notification) { shortcut.unregister() }
+
+  func readHighlightedText() {
+    guard !capturing else { return }
+    capturing = true
+    badge?.beginRequest()
+    Task {
+      defer { capturing = false }
+      do {
+        let (text, source) = try await FrontmostSelection.read()
+        try await read(text, source: source)
+        badge?.endRequest()
+      } catch {
+        badge?.endRequest()
+        showReadError(error)
+      }
+    }
+  }
+
+  @objc func readSelection(_ pasteboard: NSPasteboard, userData: String?, error: AutoreleasingUnsafeMutablePointer<NSString?>) {
+    guard let text = pasteboard.string(forType: .string) else {
+      error.pointee = "Select a passage first."
+      return
+    }
+    let source = FrontmostSelection.documentSource()
+    Task {
+      do { try await read(text, source: source) } catch { showReadError(error) }
+    }
+  }
+
+  func readCopiedText() {
+    let text = NSPasteboard.general.string(forType: .string) ?? ""
+    let source = FrontmostSelection.documentSource()
+    badge?.beginRequest()
+    Task {
+      do { try await read(text, source: source) } catch { showReadError(error) }
+      badge?.endRequest()
+    }
+  }
+
+  private func read(_ text: String, source: ReadingSource?) async throws {
+    selectionLog.notice("Reading \(text.count) characters from \(source?.app.bundleIdentifier ?? "clipboard")")
+    guard let model, let playback else { throw DesktopError.message("Open the Speechify window to finish startup.") }
+    if !model.online { await model.startReader() }
+    guard model.online else { throw DesktopError.message(model.error ?? "Start the reader in Speechify and try again.") }
+    preview?.stop()
+    playback.port = model.port
+    playback.rate = model.preferences.rate
+    try playback.readSelection(text, from: source, key: model.workspace.connectionKey(), voice: model.preferences.voice)
+  }
+
+  private func showReadError(_ error: Error) {
+    selectionLog.error("Read failed: \(error.localizedDescription)")
+    // macOS already asked on the first attempt; a second alert on top of it only confuses.
+    if case SelectionError.accessibility(let promptedBySystem) = error, promptedBySystem { return }
+    let alert = NSAlert()
+    alert.messageText = "Couldn’t read this selection"
+    alert.informativeText = error.localizedDescription
+    if case SelectionError.accessibility = error {
+      alert.addButton(withTitle: "Open System Settings")
+      alert.addButton(withTitle: "Cancel")
+      NSApp.activate(ignoringOtherApps: true)
+      if alert.runModal() == .alertFirstButtonReturn,
+        let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+      {
+        NSWorkspace.shared.open(url)
+      }
+      return
+    }
+    NSApp.activate(ignoringOtherApps: true)
+    alert.runModal()
+  }
+
+  func enablePageHighlights() {
+    if !CGPreflightScreenCaptureAccess() {
+      _ = CGRequestScreenCaptureAccess()
+      if !CGPreflightScreenCaptureAccess(), let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+        NSWorkspace.shared.open(url)
+      }
+    }
+  }
   var started = false
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     if model?.operation != nil || model?.maintenance == true {
@@ -110,5 +210,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     model?.shutdown()
     return .terminateNow
   }
-  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+  // Closing the interface must not stop browser speech or the Listen session.
+  // Explicit Quit still goes through applicationShouldTerminate and stops our reader.
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

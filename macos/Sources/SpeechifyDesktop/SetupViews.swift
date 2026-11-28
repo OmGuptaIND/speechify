@@ -65,7 +65,7 @@ struct SetupView: View {
     Group {
       heading(
         "Download voices",
-        "Bella, Heart and Nicole share one 142 MB download. Speech works offline afterwards.")
+        "Azelma and Alba share a 233 MB download. Speech works offline afterwards.")
       VStack(alignment: .leading, spacing: 12) {
         ChecklistStep(title: "Reader runtime included", done: model.runtimeReady) { EmptyView() }
         ChecklistStep(title: "Voice files verified", done: model.modelsReady) { EmptyView() }
