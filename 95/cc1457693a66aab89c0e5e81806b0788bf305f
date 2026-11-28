@@ -1,0 +1,193 @@
+macos/Sources/SpeechifyDesktop/KindleView.swift
+  s_5c3d93046f8fff::t_d4ba0ef8c600df 21-22,105-112,116-117,124-129,202,576-579,609-613
+  s_adc0240ad13231::t_3fc5b5bf6d9cdd 1,3,5-20,23-24,39-40,43,45-57,60-63,66-69,83,86-87,90,93-104,113-115,118-122,138-160,162-171,180,188,222-223,246,260,268,277,280,291,346-348,417-418,426-429,432-433,436-447,450-451,469-470,477-478,480-506,541-542,545-546,548-575,580,583-592,602-605,614-617,619-625,660-665,668-669,673-697,708-709
+  s_7eaa69f889704c::t_69623b719925d2 29,31-32,38,88-89,203,217-221,224-228,354-356,363-364,366-372,375,385,388-389,421,522,535-538,540,543-544,547,581-582,670
+  s_5c3d93046f8fff::t_30151cddbd26b7 30,33-34,64-65,91-92,200-201,204-216,379-384,386-387,431,452-460,462-467,479,539,632,655
+  s_adc0240ad13231::t_21b950694706d7 229-231,233,247,249-256,265-267,279,290,292-307,336-337
+  s_adc0240ad13231::t_42b3128e31e929 4,44,123,130,161,172-179,181-187,189-199,425,471
+  s_adc0240ad13231::t_71a8b6f53de5d5 25-28,35-37,131-134,259,349-353,360-362,365,373-374,376-378,390-415,419-420,422-424,434-435,518-521,523-532,618,626-631,633-654,656-659,698-707
+  s_adc0240ad13231::t_7653b795ee9601 507-517,533-534,666-667,671-672
+  s_5c3d93046f8fff::t_cb636cd48c1272 2,41-42,70-82,84-85,135-137,416,448-449,606-608
+  s_adc0240ad13231::t_e1fdb76e412c3f 58-59
+  s_7eaa69f889704c::t_98a2eece02a122 357-359
+  s_5c3d93046f8fff::t_c3bf2dcf611956 593-601
+  s_7eaa69f889704c::t_e52ad05e312813 232,234-245,248,257-258,261-264,269-276,278,281-289,308-335,338-345,430,461,468,472-476
+macos/Sources/SpeechifyDesktop/BrowserView.swift
+  s_adc0240ad13231::t_b075f3b4d2217f 5-6,9-26,29,33-35,37-38,40-51,56,62,64,69-70,73-75,81,86,90-93,99-151
+  s_adc0240ad13231::t_aed70b4297db10 27-28,30-32
+macos/Sources/SpeechifyDesktop/Playback.swift
+  s_adc0240ad13231::t_3754a848d8c238 17-28,30,50-59,61-63,65-67,71,77-85,89,97,100,152,154-155,160-162,186,190-192,201,205-210,232-233,237-252,255-258,261-270,272,274-277,285,292-299,314-338,341-369,373-402,405,408,412-468,470-471,479-483,490-491
+  s_adc0240ad13231::t_644b439bfbac5d 42-43,194,203-204,223,278-284,302,403-404,406-407,409-411
+  s_adc0240ad13231::t_a0df7a3fa73e6b 44-49,87,90,92-94,101-104,107-148,174-179,215-218
+  s_adc0240ad13231::t_1152623543b1e5 287-288
+  s_adc0240ad13231::t_38ce3f9039f2fa 339-340,370-372
+  s_adc0240ad13231::t_31a7881ba095f5 10-11,13-14,86,88,91,95-96,98-99,105-106,149-151,153,199,211-212,290-291,307
+ios/SpeechifyPhone/Assets.xcassets/AppIcon.appiconset/Contents.json
+  s_5c3d93046f8fff::t_e9c9c48ae8b819 1-6
+ios/SpeechifyPhone/Info.plist
+  s_5c3d93046f8fff::t_e9c9c48ae8b819 1-16
+macos/Sources/SpeechifyDesktop/SelectionShortcut.swift
+  s_adc0240ad13231::t_5d4ec42ca50afc 7-25,181-182
+  s_adc0240ad13231::t_d35a73f9395984 30-180
+  s_adc0240ad13231::t_d09227547779fd 1-6,26-29
+ios/SpeechifyPhone/Assets.xcassets/AccentColor.colorset/Contents.json
+  s_5c3d93046f8fff::t_e9c9c48ae8b819 1-12
+scripts/build-macos.command
+  s_adc0240ad13231::t_32a72f85fdde2d 42-43,45-46,48-50,52
+  s_adc0240ad13231::t_7cf1fd3db8666a 4-30,32-41,53-65
+macos/Sources/SpeechifyDesktop/SpeakingBadge.swift
+  s_adc0240ad13231::t_1d7e93629b7125 5-6,15,18-19,23-24,26-28,33,35-36,45-46,72-76,81-95,99,106,109-126,139,142,149-151,158-224,228-238,244-263,265-266,270,272,289-293,303-304,306,309-310,313-318,320-323,326,329-330,334-346,349-357,368,370-373,377,385-449,451-459,461-499
+  s_adc0240ad13231::t_d35a73f9395984 51
+  s_adc0240ad13231::t_d07faa43c2aa36 1-4,8,14,20-22,25,29-32,34,37-44,47-48,68-70,77-80,96-98,100-105,107-108,127-138,140-141,143-148,153-157,264,267-269,271,273-288,294-302,305,307,311-312,324-325,327-328,331-333,347-348,358-367,369,374-376,378-384,500
+  s_adc0240ad13231::t_365b3b59aff44b 7,9-13,16-17,49-50,52-67,71,152,308,319
+  s_adc0240ad13231::t_1152623543b1e5 225-227,239-243,460
+  s_adc0240ad13231::t_43c3f280dfeece 450
+macos/Sources/SpeechifyDesktop/VoicesView.swift
+  s_adc0240ad13231::t_e6475c19ab0ab3 10-13,15-17,19-26,28,30-31,42-52,55-68,70-87,89-95,97-162,168-185,187-194,196,198-201,203-206,209,211-217,219-220,223,225-286
+macos/Sources/SpeechifyDesktop/Components.swift
+  s_5c3d93046f8fff::t_e9c9c48ae8b819 167,231-232,249,254-255
+  s_5c3d93046f8fff::t_c3bf2dcf611956 156-164,168,205,209,221,233-248,250,268-269,274,278-282
+  s_adc0240ad13231::t_74dabbbb555d09 89,91-95
+  s_adc0240ad13231::t_db79b61e00ca0a 166,173-192,194,197
+  s_adc0240ad13231::t_97e5bdf5ea9cb4 4-5,7,10,13,18-39,43-83,85-88,90,96-100,109-155,165,169-172,193,195-196,198-204,206-208,210-220,222-230,251-253,256-267,270-273,275-277,283-346,348-365,367-389,407,417,420,429-437,439-441,444,452,474
+  s_adc0240ad13231::t_d1d9e55ff40be7 84
+  s_5c3d93046f8fff::t_45e37e1acecdbd 347,366
+macos/Sources/SpeechifyDesktop/AppModel.swift
+  s_adc0240ad13231::t_9818a7c2970152 45,165-168
+  s_adc0240ad13231::t_829a645d13f731 9-13,18-20,22-23,26-29,35,38-44,46-59,66-68,111,121,217-277
+  s_adc0240ad13231::t_4c65d71284ab2d 552
+macos/Sources/SpeechifyDesktop/ContentView.swift
+  s_adc0240ad13231::t_4fb5e7534bbba8 11-12,14,18,39-55,61-62,64-65,75,83,88-111,113-115,117-119,122-124,133-141,143-146,148-217,219-220,222-226,228
+  s_adc0240ad13231::t_2e12358702a6ef 15-16
+macos/Sources/SpeechifyDesktop/PageText.swift
+  s_adc0240ad13231::t_46d801fea97670 103-104,107,110-140,148,163,175-196,198-201,210,217-220,222-224,231-244
+  s_7eaa69f889704c::t_868640cdaf6084 2
+  s_adc0240ad13231::t_93409777fd4463 1,3-69,96-102,105,108-109,141-147,159-162,164-174,197,202-209,211-216,221,225-228,230,245-246
+  s_5c3d93046f8fff::t_43b9c191edc400 149-150,153-158
+  s_5c3d93046f8fff::t_3f0e9aa38d40a7 151-152
+  s_7eaa69f889704c::t_e05706a0a3af86 229
+  s_adc0240ad13231::t_41c1c92b7dd5d6 106
+  s_7eaa69f889704c::t_d2804e99032403 70-95
+ios/SpeechifyPhone/Assets.xcassets/Contents.json
+  s_5c3d93046f8fff::t_e9c9c48ae8b819 1-3
+macos/Sources/DesktopCore/WordAlignment.swift
+  s_7eaa69f889704c::t_168cbf8f06c4a9 1-39
+macos/Sources/SpeechifyDesktop/Library.swift
+  s_adc0240ad13231::t_db79b61e00ca0a 46
+  s_adc0240ad13231::t_68e2d8f5143982 1-45,47-97
+scripts/app-icon.swift
+  s_adc0240ad13231::t_03bf1f75989bd6 3,7-30,32-36
+macos/Sources/SpeechifyDesktop/ReadingHighlight.swift
+  s_adc0240ad13231::t_d1d9e55ff40be7 73-197
+  s_adc0240ad13231::t_58104b5178279d 1-72,198-228
+macos/Sources/SpeechifyDesktop/ReaderMenu.swift
+  s_adc0240ad13231::t_d35a73f9395984 19
+  s_adc0240ad13231::t_4ccf37ae887da9 2
+  s_adc0240ad13231::t_a545d55d0f2921 1,3-18,20-40
+macos/Sources/SpeechifyDesktop/SettingsView.swift
+  s_adc0240ad13231::t_d5519a409e02bb 157
+  s_adc0240ad13231::t_9818a7c2970152 35,60-70,94
+  s_adc0240ad13231::t_ef69e77466950c 2,19-21,27-34,37-39,74-93,95-99
+macos/Tests/DesktopCoreTests/DesktopCoreTests.swift
+  s_adc0240ad13231::t_c3effddb6868f8 53-72
+  s_7eaa69f889704c::t_954e8a61f64e9e 102-119
+  s_7eaa69f889704c::t_c4fbef5ef54c4c 91
+macos/Sources/SpeechifyDesktop/SpeechifyApp.swift
+  s_adc0240ad13231::t_74dabbbb555d09 18,77,85
+  s_adc0240ad13231::t_365b3b59aff44b 127-158,188,200
+  s_adc0240ad13231::t_bbc5a69919ff02 27,111
+  s_adc0240ad13231::t_5d4ec42ca50afc 163-174
+  s_adc0240ad13231::t_edbd76a7f0cf81 2,12,26,86-88,107,110,112-126,159-162,175-187,189-199,201-202,213-215
+macos/Sources/SpeechifyDesktop/ListenView.swift
+  s_adc0240ad13231::t_db79b61e00ca0a 17,51,60-61,69,71,169,206
+  s_adc0240ad13231::t_7d45e094f35344 5,9,11-14,18-45,47-50,52-56,59,62-68,70,73-82,88-103,105-123,125,127-132,134,136-142,153-154,158,160-166,168,172-175,178-181,184-193,195-205,207-208,210-230,232-235,237-238,241-258,264
+scripts/install-local.command
+  s_adc0240ad13231::t_d6b70986ffb756 1-22
+macos/Sources/DesktopCore/Workspace.swift
+  s_adc0240ad13231::t_f975aedc1740b2 162-270,273,283
+  s_adc0240ad13231::t_9d232603fd8bc4 96
+macos/Info.plist
+  s_adc0240ad13231::t_a89231ea6a09bd 10-11
+  s_adc0240ad13231::t_52d42fb113feb9 16-23,26
+macos/Sources/SpeechifyDesktop/HomeView.swift
+  s_adc0240ad13231::t_472669b01d64e3 1-58,60-87,89-95,97-154,156-172,174-315,317-328
+  s_adc0240ad13231::t_ec00c95170c5e9 59,88,96,155,173,316
+AGENTS.md
+  s_3a0a4754aba2cf::t_5bad6c9d6653f9 7
+README.md
+  s_3a0a4754aba2cf::t_f3d99e18fb386a 3-7
+docs/macos-app.md
+  s_3a0a4754aba2cf::t_5d865ce5d5a924 1,3,5,7,9,11
+docs/product.md
+  s_3a0a4754aba2cf::t_c9823f12269fda 4-5
+ios/SpeechifyPhone/App/Models.swift
+  s_b470c57f280eee::t_4199c40ce6d7f8 1-110
+ios/SpeechifyPhone/Design/Theme.swift
+  s_b470c57f280eee::t_0d852d540468c6 1-87
+ios/SpeechifyPhone/Kindle/KindlePage.swift
+  s_b470c57f280eee::t_a65e1d30b066fa 1-247
+ios/SpeechifyPhone/Speech/SpeechEngine.swift
+  s_b470c57f280eee::t_c95e701a93f928 1-46
+ios/SpeechifyPhone/Speech/TextChunks.swift
+  s_b470c57f280eee::t_7ae27e0cc63fc7 1-160
+macos/Sources/DesktopCore/Inventory.swift
+  s_3a0a4754aba2cf::t_6538399167f407 11-14,46
+macos/Sources/DesktopCore/ReaderAPI.swift
+  s_3a0a4754aba2cf::t_85411f5a307378 71
+macos/Sources/SpeechifyDesktop/SetupViews.swift
+  s_3a0a4754aba2cf::t_f9a374ae53786f 68
+macos/Tests/DesktopCoreTests/RealReaderTests.swift
+  s_3a0a4754aba2cf::t_ecb6488c46a166 63,108-110
+scripts/package-macos.py
+  s_3a0a4754aba2cf::t_74e449268aa019 27
+scripts/start-app.command
+  s_3a0a4754aba2cf::t_ecc7c5159f20eb 4-8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "95cc1457693a66aab89c0e5e81806b0788bf305f",
+  "prompts": {},
+  "sessions": {
+    "s_3a0a4754aba2cf": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2216e-7a33-7ce0-9ca7-986cf654c8df",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Om Gupta <omgupta0720@gmail.com>"
+    },
+    "s_5c3d93046f8fff": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "0e24f83c-9fd3-4915-9f85-f20af3254950",
+        "model": "claude-fable-5-1"
+      },
+      "human_author": "Om Gupta <omgupta0720@gmail.com>"
+    },
+    "s_7eaa69f889704c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "f35b2c7d-1d05-40e0-99d8-d15a0bf91899",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Om Gupta <omgupta0720@gmail.com>"
+    },
+    "s_adc0240ad13231": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8b464ce0-ed34-4efd-b400-912f13edca9e",
+        "model": "unknown"
+      },
+      "human_author": "Om Gupta <omgupta0720@gmail.com>"
+    },
+    "s_b470c57f280eee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6bc36cd7-489b-4181-a9c3-e64968d17ea4",
+        "model": "claude-fable-5-1"
+      },
+      "human_author": "Om Gupta <omgupta0720@gmail.com>"
+    }
+  }
+}
