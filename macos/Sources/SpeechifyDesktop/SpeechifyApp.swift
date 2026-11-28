@@ -15,7 +15,7 @@ struct SpeechifyApp: App {
         .environmentObject(playback)
         .environmentObject(preview)
         .frame(minWidth: 860, minHeight: 600)
-        .preferredColorScheme(.light)
+        .preferredColorScheme(model.preferences.appearance.scheme)
         .tint(.accent)
         .onAppear {
           playback.port = model.port
@@ -72,6 +72,13 @@ struct SpeechifyApp: App {
             .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
             .disabled(model.showSetup)
         }
+        Divider()
+        Button(model.kindleReadingMode ? "Exit Reading Mode" : "Reading Mode") { model.kindleReadingMode.toggle() }
+          .keyboardShortcut("r", modifiers: [.command, .shift])
+          .disabled(model.showSetup || model.destination != .kindle)
+        Picker("Appearance", selection: Binding(get: { model.preferences.appearance }, set: { model.preferences.appearance = $0; model.save() })) {
+          ForEach(Appearance.allCases) { Text($0.label).tag($0) }
+        }
       }
       CommandGroup(replacing: .help) {
         Button("Chrome Setup") {
@@ -82,7 +89,7 @@ struct SpeechifyApp: App {
       }
     }
     Settings {
-      SettingsView().environmentObject(model).environmentObject(playback).preferredColorScheme(.light)
+      SettingsView().environmentObject(model).environmentObject(playback).preferredColorScheme(model.preferences.appearance.scheme)
     }
     MenuBarExtra("Speechify", systemImage: "headphones") {
       ReaderMenu(delegate: delegate).environmentObject(model).environmentObject(playback)

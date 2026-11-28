@@ -62,6 +62,7 @@ struct ContentView: View {
       case .documents: DocumentsView()
       case .voices: VoicesView()
       case .browser: WebPagesView()
+      case .settings: SettingsPage()
       default: EmptyView()
       }
     }
@@ -112,6 +113,9 @@ struct Sidebar: View {
       }
       .buttonStyle(.plain)
       Spacer()
+      SidebarRow(title: "Settings", systemImage: Destination.settings.icon, selected: model.destination == .settings) {
+        model.destination = .settings
+      }
       footer
     }
     .padding(.horizontal, 12).padding(.bottom, 14)
@@ -133,49 +137,9 @@ struct Sidebar: View {
       }
       .padding(10)
       .background(Color.paper, in: RoundedRectangle(cornerRadius: 10))
-    } else {
-      Menu {
-        if model.online && !model.ownsService {
-          Button("Manage here") {
-            playback.stop()
-            Task { await model.manageExistingReader() }
-          }
-        } else if model.online {
-          Button("Stop reader") {
-            playback.stop()
-            Task { await model.stopReader() }
-          }
-        } else {
-          Button("Start reader") { Task { await model.startReader() } }.disabled(!model.modelsReady)
-        }
-        Divider()
-        Button("Open log") {
-          model.reveal(model.workspace.data.appendingPathComponent("desktop-service.log"))
-        }
-        Button("Show app data") { model.reveal(model.workspace.data) }
-        Divider()
-        SettingsLink { Text("Settings…") }
-      } label: {
-        HStack(spacing: 8) {
-          Circle().fill(model.online ? Color.green : Color.inkTertiary.opacity(0.6))
-            .frame(width: 7, height: 7)
-          Text(statusLine).font(.system(size: 12)).foregroundStyle(Color.inkSecondary).lineLimit(1)
-          Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 10).frame(height: 30).contentShape(Rectangle())
-      }
-      .menuStyle(.borderlessButton).menuIndicator(.hidden)
-      .disabled(model.working)
-      .accessibilityLabel("Reader: \(statusLine)")
     }
   }
 
-  private var statusLine: String {
-    var line = model.online ? "Reader ready" : model.readerStatus
-    if model.online && !model.ownsService { line = "Reader running elsewhere" }
-    if model.chromeConnected { line += " · Chrome on" }
-    return line
-  }
 }
 
 struct SidebarRow: View {

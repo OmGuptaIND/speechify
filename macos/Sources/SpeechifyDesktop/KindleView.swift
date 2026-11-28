@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import CoreImage
 import DesktopCore
 import OSLog
 import SwiftUI
@@ -47,10 +48,15 @@ final class KindleReader: NSObject, ObservableObject, WKNavigationDelegate {
     let config = WKWebViewConfiguration()
     config.websiteDataStore = .default()
     config.preferences.isFraudulentWebsiteWarningEnabled = true
+    // Every frame, Kindle's reader frame included, gets the page-tone helper; frames ask their parent for the current tone.
+    config.userContentController.addUserScript(
+      WKUserScript(source: Self.toneHelper, injectionTime: .atDocumentStart, forMainFrameOnly: false))
     webView = WKWebView(frame: .zero, configuration: config)
     super.init()
     webView.navigationDelegate = self
     webView.allowsBackForwardNavigationGestures = true
+    // Kindle always renders its light page; the app tones it to the reading surface itself.
+    webView.appearance = NSAppearance(named: .aqua)
   }
 
   func start(at url: String?) {
@@ -93,6 +99,115 @@ final class KindleReader: NSObject, ObservableObject, WKNavigationDelegate {
   }
 
   var currentURL: String? { webView.url?.absoluteString }
+
+  private var pageDark = false
+  private var pageTint: String?
+
+  /// Give Kindle's page the reading surface's tone: a paper wash laid over it, or inverted for dark.
+  func setPageStyle(dark: Bool, tint: String?) {
+    pageDark = dark
+    pageTint = tint
+    webView.underPageBackgroundColor = dark ? NSColor(red: 0.11, green: 0.10, blue: 0.09, alpha: 1) : .white
+    applyPageStyle()
+  }
+
+  /// Installed in every frame: applies a tone to that document and passes it on to child frames.
+  /// Filters never cross into a frame (WebKit drops the frame's drawing), so each frame tones itself,
+  /// and only the largest iframe-free subtrees are filtered to avoid filtering twice.
+  private static let toneHelper = """
+    (function () {
+      if (window.__spfyInstalled) return;
+      window.__spfyInstalled = true;
+      window.__spfyCSS = ''; window.__spfyMatrix = '';
+      function send(target, css, matrix) { try { target.postMessage({ spfy: 'style', css: css, matrix: matrix }, '*'); } catch (e) {} }
+      function apply(css, matrix) {
+        window.__spfyCSS = css; window.__spfyMatrix = matrix;
+        var root = document.documentElement;
+        var head = document.head || root;
+        var style = document.getElementById('spfy-page-style');
+        if (!css) { if (style) style.remove(); }
+        else {
+          if (!style) { style = document.createElement('style'); style.id = 'spfy-page-style'; head.appendChild(style); }
+          if (style.textContent !== css) style.textContent = css;
+        }
+        var holder = document.getElementById('spfy-tint-holder');
+        if (!matrix) { if (holder) holder.remove(); }
+        else {
+          if (!holder) {
+            holder = document.createElement('div'); holder.id = 'spfy-tint-holder';
+            holder.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+            holder.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true"><filter id="spfy-tint" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values=""/></filter></svg>';
+            root.appendChild(holder);
+          }
+          var fe = holder.querySelector('feColorMatrix');
+          if (fe.getAttribute('values') !== matrix) fe.setAttribute('values', matrix);
+        }
+        document.querySelectorAll('iframe').forEach(function (f) { if (f.contentWindow) send(f.contentWindow, css, matrix); });
+      }
+      window.__spfyApply = apply;
+      window.addEventListener('message', function (e) {
+        var d = e.data;
+        if (!d || !d.spfy) return;
+        if (d.spfy === 'style') apply(d.css || '', d.matrix || '');
+        else if (d.spfy === 'ready' && e.source) send(e.source, window.__spfyCSS, window.__spfyMatrix);
+      });
+      if (window !== window.top) {
+        try { window.parent.postMessage({ spfy: 'ready' }, '*'); } catch (e) {}
+        document.addEventListener('DOMContentLoaded', function () { try { window.parent.postMessage({ spfy: 'ready' }, '*'); } catch (e) {} });
+      }
+    })()
+    """
+
+  private func applyPageStyle() {
+    var css = ""
+    var matrix = ""
+    let filtered = ":has(iframe)>:not(:has(iframe)),html:not(:has(iframe))>body"
+    if pageDark {
+      css = "html{background:#1C1A17!important}:has(iframe){background:transparent!important}"
+        + "\(filtered){filter:invert(0.9) hue-rotate(180deg) sepia(0.12)!important}"
+    } else if let tint = pageTint, let (r, g, b) = Self.channels(tint) {
+      // Multiplies every channel by the paper colour: white becomes paper, ink stays ink.
+      matrix = String(format: "%.4f 0 0 0 0  0 %.4f 0 0 0  0 0 %.4f 0 0  0 0 0 1 0", r, g, b)
+      css = "html{background:\(tint)!important}:has(iframe){background:transparent!important}"
+        + "\(filtered){filter:url(#spfy-tint)!important}"
+    }
+    let script = """
+      (function () {
+        if (window.__spfyApply) window.__spfyApply(\(Self.jsString(css)), \(Self.jsString(matrix)));
+        var frames = Array.from(document.querySelectorAll('iframe'));
+        return frames.length + ' frames ' + frames.slice(0, 3).map(function (f) {
+          var kind = 'cross'; try { if (f.contentDocument) kind = 'same'; } catch (e) {}
+          return kind + ' ' + (f.src || f.id || '').slice(0, 60);
+        }).join(' | ');
+      })()
+      """
+    webView.evaluateJavaScript(script) { value, error in
+      if let value = value as? String { SelectionLog.append("NOTICE Kindle tone (dark \(self.pageDark), tint \(self.pageTint ?? "none")): \(value)") }
+      if let error { SelectionLog.append("NOTICE Kindle tone failed: \(error.localizedDescription)") }
+    }
+  }
+
+  /// "#RRGGBB" as 0...1 channels.
+  private static func channels(_ hex: String) -> (Double, Double, Double)? {
+    var text = hex.hasPrefix("#") ? String(hex.dropFirst()) : hex
+    guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+    text = ""
+    return (Double((value >> 16) & 0xFF) / 255, Double((value >> 8) & 0xFF) / 255, Double(value & 0xFF) / 255)
+  }
+
+  private static func jsString(_ value: String) -> String {
+    let data = try? JSONSerialization.data(withJSONObject: [value])
+    let text = data.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+    return String(text.dropFirst().dropLast())
+  }
+
+  /// OCR sees the page as printed: undo the dark inversion before recognising.
+  private static func upright(_ image: CGImage, inverted: Bool) -> CGImage {
+    guard inverted, let filter = CIFilter(name: "CIColorInvert") else { return image }
+    filter.setValue(CIImage(cgImage: image), forKey: kCIInputImageKey)
+    guard let output = filter.outputImage, let result = CIContext().createCGImage(output, from: output.extent) else { return image }
+    return result
+  }
 
   func openLibrary() { webView.load(URLRequest(url: Self.library)) }
 
@@ -141,6 +256,7 @@ final class KindleReader: NSObject, ObservableObject, WKNavigationDelegate {
   }
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+    applyPageStyle()
     Task { await inspect() }
   }
 
@@ -176,7 +292,7 @@ final class KindleReader: NSObject, ObservableObject, WKNavigationDelegate {
   func recognisePage() async throws -> KindlePage {
     busy = true
     defer { busy = false }
-    let cgImage = try await snapshot()
+    let cgImage = Self.upright(try await snapshot(), inverted: pageDark)
     let size = viewSize
     log.notice("Recognising page \(cgImage.width)x\(cgImage.height)")
     let started = Date()
@@ -561,15 +677,17 @@ struct KindleView: View {
   @EnvironmentObject private var playback: Playback
   @StateObject private var reader = KindleReader()
   @Environment(\.colorScheme) private var scheme
+  @State private var showAppearance = false
+  /// In reading mode the bar and player show only while the mouse is near the top or bottom edge.
+  @State private var chromeVisible = true
+  @State private var chromeReveal: Task<Void, Never>?
   private var palette: ReadingPalette { ReadingPalette.resolve(model.preferences.readingTheme, scheme) }
+  private var reading: Bool { model.kindleReadingMode }
 
   var body: some View {
     ZStack(alignment: .bottom) {
       VStack(spacing: 0) {
-        FocusBar(palette: palette, backTitle: "Home", back: { model.destination = .home }, title: titleText) {
-          Button("Library") { reader.openLibrary() }.buttonStyle(.plain)
-            .font(.system(size: 12.5, weight: .medium)).foregroundStyle(palette.line).frame(height: 30)
-        }
+        if !reading { bar }
         GeometryReader { geometry in
           ZStack(alignment: .topLeading) {
             KindleWebView(reader: reader)
@@ -581,8 +699,10 @@ struct KindleView: View {
           .onAppear { reader.resized(to: geometry.size) }
           .onChange(of: geometry.size) { _, size in reader.resized(to: size) }
         }
-        locationLine
-        progressLine
+        if !reading {
+          locationLine
+          progressLine
+        }
       }
       VStack(spacing: 10) {
         if let notice = reader.notice {
@@ -595,28 +715,85 @@ struct KindleView: View {
           palette: palette,
           ownsSession: playback.hasSession && playback.sessionKind == .kindle,
           onPlay: { Task { await reader.readPage(model: model, playback: playback) } },
-          busy: reader.busy,
-          autoTurn: $model.preferences.kindleAutoTurn,
-          autoTurnChanged: { model.save() }
+          busy: reader.busy
         )
       }
       .padding(.bottom, 22)
+      .opacity(!reading || chromeVisible ? 1 : 0)
+      .allowsHitTesting(!reading || chromeVisible)
+    }
+    .overlay(alignment: .top) {
+      if reading && chromeVisible {
+        bar.background(palette.background.opacity(0.96))
+          .transition(.move(edge: .top).combined(with: .opacity))
+      }
+    }
+    .animation(.easeOut(duration: 0.2), value: chromeVisible)
+    .onContinuousHover { phase in
+      guard reading else { return }
+      switch phase {
+      case .active(let point):
+        let near = point.y < 64 || point.y > reader.viewSize.height - 130
+        if near { chromeReveal?.cancel(); chromeVisible = true } else if chromeReveal == nil { chromeVisible = false }
+      case .ended: break
+      }
+    }
+    .onExitCommand { if reading { model.kindleReadingMode = false } }
+    .onChange(of: model.kindleReadingMode) { _, on in
+      chromeReveal?.cancel()
+      chromeVisible = true
+      guard on else { chromeReveal = nil; return }
+      // Show the controls for a moment so it's clear where they went.
+      chromeReveal = Task { @MainActor in
+        try? await Task.sleep(for: .seconds(2.2))
+        guard !Task.isCancelled else { return }
+        chromeVisible = false
+        chromeReveal = nil
+      }
     }
     .background(palette.background)
     .onAppear {
       reader.start(at: model.preferences.kindleURL)
       reader.watch(playback: playback, model: model)
+      reader.setPageStyle(dark: palette.isDark, tint: palette.pageTint)
     }
+    .onChange(of: model.preferences.readingTheme) { _, _ in reader.setPageStyle(dark: palette.isDark, tint: palette.pageTint) }
+    .onChange(of: scheme) { _, _ in reader.setPageStyle(dark: palette.isDark, tint: palette.pageTint) }
     .onDisappear {
       // Leaving the book ends the reading: the page the voice follows is no longer on screen.
       if playback.sessionKind == .kindle, playback.hasSession { playback.stop() }
       reader.stop()
+      model.kindleReadingMode = false
     }
     .onChange(of: playback.index) { _, _ in
       if playback.sessionKind == .kindle, playback.hasSession {
         model.library.updateProgress(id: playback.sessionID ?? "", part: playback.index, parts: playback.chunks.count)
         if playback.text == reader.passage { reader.rememberProgress(part: playback.index, of: playback.chunks.count) }
       }
+    }
+  }
+
+  private var bar: some View {
+    FocusBar(palette: palette, backTitle: "Home", back: { model.destination = .home }, title: titleText) {
+      Toggle(isOn: $model.preferences.kindleAutoTurn) {
+        Text("Auto page turn").font(.system(size: 12.5, weight: .medium)).foregroundStyle(palette.line)
+      }
+      .toggleStyle(.switch).controlSize(.mini)
+      .onChange(of: model.preferences.kindleAutoTurn) { _, _ in model.save() }
+      Button("Library") { reader.openLibrary() }.buttonStyle(.plain)
+        .font(.system(size: 12.5, weight: .medium)).foregroundStyle(palette.line).frame(height: 30)
+      Button("Aa") { showAppearance.toggle() }
+        .buttonStyle(.plain).font(.system(size: 13, weight: .semibold, design: .serif))
+        .foregroundStyle(palette.line).frame(width: 30, height: 30)
+        .popover(isPresented: $showAppearance, arrowEdge: .bottom) { AppearancePopover() }
+        .accessibilityLabel("Appearance")
+      Button { model.kindleReadingMode.toggle() } label: {
+        Image(systemName: reading ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
+          .font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.line).frame(width: 30, height: 30)
+      }
+      .buttonStyle(.plain)
+      .help(reading ? "Leave reading mode (⇧⌘R)" : "Reading mode: just the page (⇧⌘R)")
+      .accessibilityLabel(reading ? "Leave reading mode" : "Reading mode")
     }
   }
 
@@ -634,7 +811,7 @@ struct KindleView: View {
       Color.clear
       if !isCurrent {
         ForEach(Array(hovered.enumerated()), id: \.offset) { _, rect in
-          RoundedRectangle(cornerRadius: 5).fill(Color.rgb(0x4759F7).opacity(0.07))
+          RoundedRectangle(cornerRadius: 5).fill(palette.accent.opacity(palette.markHover))
             .frame(width: rect.width + 10, height: rect.height + 8)
             .position(x: rect.midX, y: rect.midY)
         }
@@ -663,12 +840,12 @@ struct KindleView: View {
     let found = reader.marks(playback: playback)
     if !playback.finished {
       ForEach(Array(found.part.enumerated()), id: \.offset) { _, rect in
-        RoundedRectangle(cornerRadius: 5).fill(Color.rgb(0x4759F7).opacity(0.11))
+        RoundedRectangle(cornerRadius: 5).fill(palette.accent.opacity(palette.markStrip))
           .frame(width: rect.width + 10, height: rect.height + 8)
           .position(x: rect.midX, y: rect.midY)
       }
       ForEach(Array(found.word.enumerated()), id: \.offset) { _, word in
-        RoundedRectangle(cornerRadius: 4).fill(Color.rgb(0x4759F7).opacity(0.3))
+        RoundedRectangle(cornerRadius: 4).fill(palette.accent.opacity(palette.markWord))
           .frame(width: word.width + 6, height: word.height + 8)
           .position(x: word.midX, y: word.midY)
       }

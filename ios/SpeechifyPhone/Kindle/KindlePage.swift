@@ -1,6 +1,5 @@
 // Copied from macos/Sources/SpeechifyDesktop/PageText.swift; Vision behaves the same on iOS.
 import CoreGraphics
-import DesktopCore
 import Foundation
 import Vision
 

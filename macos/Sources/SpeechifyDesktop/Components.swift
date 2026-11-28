@@ -42,6 +42,27 @@ extension Color {
 
 // MARK: - Reading themes
 
+/// The app's own look: light, dark, or whatever the Mac is set to.
+enum Appearance: String, Codable, CaseIterable, Identifiable {
+  case light, dark, system
+  var id: String { rawValue }
+  var label: String {
+    switch self {
+    case .light: "Light"
+    case .dark: "Dark"
+    case .system: "Auto"
+    }
+  }
+  /// nil lets the window follow the system appearance.
+  var scheme: ColorScheme? {
+    switch self {
+    case .light: .light
+    case .dark: .dark
+    case .system: nil
+    }
+  }
+}
+
 enum ReadingTheme: String, Codable, CaseIterable, Identifiable {
   case paper, white, dark, system
   var id: String { rawValue }
@@ -50,7 +71,7 @@ enum ReadingTheme: String, Codable, CaseIterable, Identifiable {
     case .paper: "Paper"
     case .white: "White"
     case .dark: "Dark"
-    case .system: "Match system"
+    case .system: "Match app"
     }
   }
 }
@@ -67,11 +88,19 @@ struct ReadingPalette {
   let pillText: Color
   let pillControl: Color
   let isDark: Bool
+  /// Colour laid over web pages (Kindle) so their white page takes this surface's tone; nil leaves them be.
+  var pageTint: String? = nil
+  /// The accent for marks drawn over this surface: lighter on dark.
+  var accent: Color { isDark ? .rgb(0x7C8CFF) : .rgb(0x4759F7) }
+  /// Opacities of the hovered part, the part being read and the current word; a thin wash on paper, heavier on dark.
+  var markHover: Double { isDark ? 0.2 : 0.07 }
+  var markStrip: Double { isDark ? 0.28 : 0.11 }
+  var markWord: Double { isDark ? 0.55 : 0.3 }
 
   static let paper = ReadingPalette(
     background: .rgb(0xF7F3EA), ink: .rgb(0x2B2620), muted: .rgb(0x9A8B74), dim: .rgb(0x5E5245),
     wash: .rgb(0xEADFC8), line: .rgb(0xA4927A), pill: .rgb(0x2B2620), pillText: .rgb(0xF7F3EA),
-    pillControl: .rgb(0x3D362E), isDark: false)
+    pillControl: .rgb(0x3D362E), isDark: false, pageTint: "#F7F3EA")
   static let white = ReadingPalette(
     background: .rgb(0xFFFFFF), ink: .rgb(0x1F1D1A), muted: .rgb(0x8F8A82), dim: .rgb(0x4A4640),
     wash: .rgb(0xECE9E3), line: .rgb(0xA19C94), pill: .rgb(0x1F1D1A), pillText: .rgb(0xF7F3EA),
@@ -86,13 +115,8 @@ struct ReadingPalette {
     case .paper: paper
     case .white: white
     case .dark: dark
-    case .system: systemIsDark ? dark : paper
+    case .system: scheme == .dark ? dark : paper
     }
-  }
-
-  /// The user's system appearance, independent of the window's pinned light chrome.
-  @MainActor static var systemIsDark: Bool {
-    NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
   }
 }
 
@@ -159,12 +183,8 @@ struct PillPlayer: View {
   var onPlay: (() -> Void)? = nil
   /// Shows the play button busy while the view prepares its text.
   var busy = false
-  /// When set, an auto page turn switch sits at the end of the pill.
-  var autoTurn: Binding<Bool>? = nil
-  var autoTurnChanged: (() -> Void)? = nil
   @State private var showSpeed = false
   @State private var showVoices = false
-  @State private var hovering = false
   private var hasSession: Bool { ownsSession ?? playback.hasSession }
 
   var body: some View {
@@ -228,32 +248,10 @@ struct PillPlayer: View {
         .background(palette.pillControl, in: Capsule())
         .popover(isPresented: $showSpeed, arrowEdge: .top) { SpeedPopover() }
         .accessibilityLabel("Speed \(speedLabel)")
-      // Extra options stay out of the way until the mouse is over the pill.
-      if let autoTurn, hovering {
-        Button {
-          autoTurn.wrappedValue.toggle()
-          autoTurnChanged?()
-        } label: {
-          HStack(spacing: 5) {
-            Image(systemName: "book.pages").font(.system(size: 12, weight: .semibold))
-            Text("Auto").font(.system(size: 12.5, weight: .semibold))
-          }
-          .foregroundStyle(autoTurn.wrappedValue ? palette.pill : palette.pillText)
-          .padding(.horizontal, 11).frame(height: 32)
-          .background(autoTurn.wrappedValue ? palette.pillText : palette.pillControl, in: Capsule())
-        }
-        .buttonStyle(.plain)
-        .help(autoTurn.wrappedValue ? "Pages turn by themselves. Click to stop." : "Click to turn pages automatically.")
-        .accessibilityLabel("Auto page turn")
-        .accessibilityValue(autoTurn.wrappedValue ? "on" : "off")
-        .transition(.opacity.combined(with: .scale(scale: 0.8, anchor: .leading)))
-      }
     }
     .padding(.leading, 6).padding(.trailing, 10).frame(height: compact ? 46 : 52)
     .background(palette.pill, in: Capsule())
-    .onHover { hovering = $0 }
-    .animation(.easeOut(duration: 0.16), value: hovering)
-    .shadow(color: palette.pill.opacity(0.28), radius: 14, y: 10)
+    .shadow(color: .black.opacity(palette.isDark ? 0.35 : 0.22), radius: 14, y: 10)
   }
 
   private func skipButton(back: Bool) -> some View {
@@ -352,7 +350,7 @@ struct Chip: View {
   }
 }
 
-/// Dark primary button, like Paste text on Home.
+/// Ink-filled primary button (Start reader, Prepare).
 struct ProminentButton: View {
   let title: String
   var systemImage: String?

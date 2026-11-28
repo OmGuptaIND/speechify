@@ -11,3 +11,4 @@
 - Keep speech on loopback, authenticate speech requests, and request active-tab access rather than persistent access to all websites.
 - Run `make check` for cross-layer changes. Use a real model smoke test when changing alignment or the inference path; CI tests must work without model downloads.
 - Do not install or publish the browser extension as part of source changes. Give the user the unpacked build and installation instructions.
+- `ios/` is the Kindle-only iPhone companion (Swift 6, SwiftUI, FluidAudio for Pocket TTS). Build with `make ios`, test with `make ios-check`; see `docs/iphone-app.md`. Keep the Mac's text splitter and page recogniser copied, not diverged.

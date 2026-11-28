@@ -148,6 +148,7 @@ Speechify/
 │   ├── public/                 manifest, HTML entry points, icons
 │   └── scripts/                build, test and local preview tooling
 ├── macos/                    SwiftUI app and DesktopCore package with tests
+├── ios/                      Kindle-only iPhone app with its Live Activity extension (docs/iphone-app.md)
 ├── scripts/                  Launchers, lifecycle control, freezing and packaging
 ├── docs/                     Architecture, product principles, setup and validation
 ├── .github/workflows/        CI for backend, extension and Mac app

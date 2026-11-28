@@ -212,6 +212,15 @@ struct AppearancePopover: View {
   @EnvironmentObject private var model: AppModel
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Text("App").font(.system(size: 12, weight: .semibold))
+        Spacer()
+        Picker("Appearance", selection: $model.preferences.appearance) {
+          ForEach(Appearance.allCases) { appearance in Text(appearance.label).tag(appearance) }
+        }
+        .pickerStyle(.segmented).labelsHidden().controlSize(.small).frame(width: 160)
+        .onChange(of: model.preferences.appearance) { _, _ in model.save() }
+      }
       Text("Reading").font(.system(size: 12, weight: .semibold))
       HStack(spacing: 10) {
         ForEach(ReadingTheme.allCases) { theme in

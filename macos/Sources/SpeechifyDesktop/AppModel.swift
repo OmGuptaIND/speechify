@@ -12,6 +12,7 @@ enum Destination: String, CaseIterable, Identifiable {
   case browser = "Web pages"
   case listen = "Pasted text"
   case voices = "Voices"
+  case settings = "Settings"
   var id: String { rawValue }
   var icon: String {
     switch self {
@@ -21,6 +22,7 @@ enum Destination: String, CaseIterable, Identifiable {
     case .browser: "globe"
     case .listen: "doc.on.clipboard"
     case .voices: "person.wave.2"
+    case .settings: "gearshape"
     }
   }
   /// Sidebar entries, in order. Voices has its own row.
@@ -35,13 +37,14 @@ struct Preferences: Codable {
   var voice = "azelma"
   var rate: Float = 1
   var trackedFolders: [String] = []
+  var appearance: Appearance = .light
   var readingTheme: ReadingTheme = .paper
   var readingSize: Double = 19
   var kindleAutoTurn = true
   var kindleURL: String?
 
   enum CodingKeys: String, CodingKey {
-    case onboardingComplete, autoStart, voice, rate, trackedFolders, readingTheme, readingSize,
+    case onboardingComplete, autoStart, voice, rate, trackedFolders, appearance, readingTheme, readingSize,
       kindleAutoTurn, kindleURL
   }
   init() {}
@@ -52,6 +55,7 @@ struct Preferences: Codable {
     voice = try c.decodeIfPresent(String.self, forKey: .voice) ?? "azelma"
     rate = try c.decodeIfPresent(Float.self, forKey: .rate) ?? 1
     trackedFolders = try c.decodeIfPresent([String].self, forKey: .trackedFolders) ?? []
+    appearance = try c.decodeIfPresent(Appearance.self, forKey: .appearance) ?? .light
     readingTheme = try c.decodeIfPresent(ReadingTheme.self, forKey: .readingTheme) ?? .paper
     readingSize = try c.decodeIfPresent(Double.self, forKey: .readingSize) ?? 19
     kindleAutoTurn = try c.decodeIfPresent(Bool.self, forKey: .kindleAutoTurn) ?? true
@@ -65,6 +69,8 @@ final class AppModel: ObservableObject {
   let port: Int
   let library: Library
   @Published var destination: Destination = .home
+  /// Kindle reading mode: only the page, with the bar and player appearing on hover.
+  @Published var kindleReadingMode = false
   @Published var homeFilter: LibraryKind?
   @Published var preferences = Preferences()
   @Published var showSetup = false

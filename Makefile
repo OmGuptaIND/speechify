@@ -1,4 +1,4 @@
-.PHONY: setup backend start stop status extension package preview check macos macos-check app installer
+.PHONY: setup backend start stop status extension package preview check macos macos-check app installer ios ios-check
 
 setup:
 	uv sync --project backend --locked
@@ -45,3 +45,14 @@ macos-check:
 
 installer: macos
 	./scripts/package-macos.command
+
+# iPhone companion (ios/). Builds for the iPhone 17 Pro simulator with its own derived data.
+IOS_DESTINATION ?= platform=iOS Simulator,name=iPhone 17 Pro
+IOS_DERIVED ?= .data/ios-build
+
+ios:
+	xcodebuild -project ios/SpeechifyPhone.xcodeproj -scheme SpeechifyPhone -configuration Debug \
+	  -destination '$(IOS_DESTINATION)' -derivedDataPath $(IOS_DERIVED) CODE_SIGNING_ALLOWED=NO build
+
+ios-check:
+	./scripts/ios-test.command

@@ -25,11 +25,6 @@ struct HomeView: View {
           PageTitle("Home")
           Spacer()
           SearchField(text: $query)
-          ProminentButton(title: "Paste text", systemImage: "plus") {
-            playback.stop()
-            playback.text = NSPasteboard.general.string(forType: .string) ?? ""
-            model.destination = .listen
-          }
         }
         HStack(spacing: 8) {
           Chip(title: "All", selected: model.homeFilter == nil) { model.homeFilter = nil }
@@ -213,7 +208,7 @@ struct PickUpTile: View {
     switch item.kind {
     case .kindle: BookCover(title: item.title, seed: item.id, compact: true)
     case .document: DocumentThumb()
-    case .web: ZStack { Color.ink; Image(systemName: "globe").foregroundStyle(.white) }
+    case .web: ZStack { Color.ink; Image(systemName: "globe").foregroundStyle(Color.surface) }
     case .pasted:
       ZStack {
         Color.fillStrong
